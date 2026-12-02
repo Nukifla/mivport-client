@@ -2,7 +2,8 @@
 
 A web client for [mivport](https://github.com/Nukifla/mivport), the open
 database of places for sailors: browse, search and edit places, reviews and
-photos, and moderate. It's plain HTML and JavaScript with [MapLibre GL JS](https://maplibre.org) (5.24.0, from unpkg),
+photos, and moderate. It runs at
+[mivport.nukifla.com](https://mivport.nukifla.com). It's plain HTML and JavaScript with [MapLibre GL JS](https://maplibre.org) (5.24.0, from unpkg),
 and has no build step.
 
 With [mivport](https://github.com/Nukifla/mivport) checked out next to

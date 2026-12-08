@@ -13,10 +13,12 @@
 //   - places: one GeoJSON source (promoteId "id", replaced with setData),
 //     a selection ring, and the kind glyphs at every zoom (mivnav's look:
 //     a bare Lucide glyph in its group color over a halo);
-//   - your position (accuracy circle and dot).
+//   - your position (accuracy circle and dot);
+//   - a distance measurement (measure.js): a line and its points.
 // A theme change builds the whole style again and swaps it in (setStyle,
-// diff: false); places, your position and the selection carry over, and
-// the glyph images are drawn again on demand. Base styles are fetched once.
+// diff: false); places, your position, a measurement and the selection
+// carry over, and the glyph images are drawn again on demand. Base styles
+// are fetched once.
 // The "new place" pin is a DOM marker so it can be dragged.
 
 import { glyphPath2D, glyphPathData } from './icons.js';
@@ -59,10 +61,13 @@ const tierLayer = i => `places-icon-${GROUP_ZOOMS[i][0]}`;
 const TIER_LAYERS = GROUP_ZOOMS.map((_, i) => tierLayer(i));
 export const PLACE_LAYERS = [L_ICON_TOP, ...TIER_LAYERS];
 const ME = 'me';
+const MEASURE = 'measure', L_MEASURE_PTS = 'measure-points';
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
 let places = EMPTY;      // what the places source shows (kept for a style swap)
 let me = EMPTY;
+let measure = EMPTY;    // the measured route (setMeasure)
+let measuring = null;   // {click, drag} while measuring (setMeasuring)
 let meRadius = 0;      // accuracy circle radius (an expression over zoom)
 let selectedId = null;
 let labelsFrom;         // the basemap's first label layer: places go under it, outside a focus
@@ -321,6 +326,7 @@ function buildStyle(theme, base) {
     ...(seamarksOn ? { seamarks: seamarkSource(t) } : {}),
     [PLACES]: { type: 'geojson', data: places, promoteId: 'id' },
     [ME]: { type: 'geojson', data: me },
+    [MEASURE]: { type: 'geojson', data: measure },
   });
   // Seamarks and places go under the basemap's labels (after its last
   // non-symbol layer), so place names stay readable; your position on top.
@@ -330,7 +336,7 @@ function buildStyle(theme, base) {
   style.layers.splice(at, 0, ...(seamarksOn ? [seamarkLayer(t)] : []));
   if (focused) style.layers.push(...placeLayers(theme));
   else style.layers.splice(at + (seamarksOn ? 1 : 0), 0, ...placeLayers(theme));
-  style.layers.push(...meLayers(theme));
+  style.layers.push(...meLayers(theme), ...measureLayers(theme));
   return style;
 }
 
@@ -500,6 +506,7 @@ map.on('styleimagemissing', e => {
 map.on('style.load', () => {
   map.getSource(PLACES)?.setData(places);
   map.getSource(ME)?.setData(me);
+  map.getSource(MEASURE)?.setData(measure);
 });
 
 // Show a theme: fetch its base style (cached), build, swap the whole style.
@@ -575,6 +582,7 @@ export function setTipText(fn) { labelOf = fn; }
  * marker's {id, …} (then lat/lng are its position) or null. */
 export function onMapClick(cb) {
   map.on('click', e => {
+    if (measuring) return; // the click adds a measure point instead
     const { x, y } = e.point;
     const r = e.originalEvent.pointerType === 'touch' ? 14 : 6; // fingers are blunt
     const hits = map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: PLACE_LAYERS.filter(l => map.getLayer(l)) });
@@ -720,3 +728,82 @@ export function clearPick() {
   pin = null;
   pinMoved = null;
 }
+
+// ---------- measuring ----------
+
+// The route measure.js draws: a line (along the great circles) over a
+// halo, and a dot per point, the last one larger. On top of everything.
+function measureLayers(theme) {
+  const c = cssColors(theme);
+  const line = ['==', ['geometry-type'], 'LineString'];
+  return [
+    { id: 'measure-casing', type: 'line', source: MEASURE, filter: line,
+      layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.halo, 'line-width': 6 } },
+    { id: 'measure-line', type: 'line', source: MEASURE, filter: line,
+      layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.accent, 'line-width': 2.5 } },
+    { id: L_MEASURE_PTS, type: 'circle', source: MEASURE, filter: ['==', ['geometry-type'], 'Point'],
+      paint: { 'circle-color': c.accent, 'circle-radius': ['case', ['get', 'last'], 6, 4.5],
+        'circle-stroke-color': c.halo, 'circle-stroke-width': 2 } },
+  ];
+}
+
+/** Draw this route (a GeoJSON FeatureCollection: a LineString, and Points
+ * with properties {i, last}). */
+export function setMeasure(fc) {
+  measure = fc;
+  map.getSource(MEASURE)?.setData(measure);
+}
+
+/** While measuring, h = {click({lat, lng}, i), drag(i, {lat, lng})}: a
+ * click on the map goes to h.click (i: the index of the point clicked, or
+ * -1) instead of onMapClick, and points can be dragged. null ends it. */
+export function setMeasuring(h) {
+  measuring = h;
+  // Quick clicks add points; they must not zoom.
+  if (h) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+  map.getContainer().classList.toggle('measuring', !!h);
+}
+
+// The point under {x, y} (the last one drawn wins), or -1. From the data,
+// not the rendered frame, which can lag a change by a frame.
+function measurePointAt({ x, y }, touch) {
+  const r = touch ? 16 : 8;
+  let hit = -1;
+  for (const f of measure.features) {
+    if (f.geometry.type !== 'Point') continue;
+    const p = map.project(f.geometry.coordinates);
+    if ((p.x - x) ** 2 + (p.y - y) ** 2 <= r * r) hit = Math.max(hit, f.properties.i);
+  }
+  return hit;
+}
+
+map.on('click', e => {
+  if (!measuring) return;
+  measuring.click({ lat: e.lngLat.lat, lng: e.lngLat.lng }, measurePointAt(e.point, e.originalEvent.pointerType === 'touch'));
+});
+
+// Drag a point: hold it (mouse or one finger), the map stays put.
+function dragPoint(e) {
+  if (!measuring || (e.points && e.points.length !== 1)) return;
+  const i = measurePointAt(e.point, !!e.points);
+  if (i < 0) return;
+  e.preventDefault(); // no panning
+  const box = map.getContainer();
+  box.classList.add('measure-drag');
+  const move = ev => measuring?.drag(i, { lat: ev.lngLat.lat, lng: ev.lngLat.lng });
+  const up = () => {
+    map.off('mousemove', move);
+    map.off('touchmove', move);
+    box.classList.remove('measure-drag');
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+  };
+  map.on('mousemove', move);
+  map.on('touchmove', move);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+}
+map.on('mousedown', dragPoint);
+map.on('touchstart', dragPoint);
+map.on('mouseenter', L_MEASURE_PTS, () => map.getContainer().classList.add('measure-hover'));
+map.on('mouseleave', L_MEASURE_PTS, () => map.getContainer().classList.remove('measure-hover'));

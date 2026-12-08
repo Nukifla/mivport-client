@@ -114,6 +114,12 @@ What you can do with it:
 - **Locate** (bottom right) centers the map on your position. A coarse fix
   (worse than 2 km, e.g. from the IP address) shows just the dot, says
   "Location is approximate", and doesn't zoom in close.
+- **Measure** (the ruler button, or <kbd>M</kbd>) a route: click (tap) the
+  map to add points, drag one to move it, click the last one or press
+  <kbd>Backspace</kbd> to take it away; <kbd>Esc</kbd> or the button again
+  ends it. The box shows the total along the great circles, how long it
+  takes at your boat speed, and each leg. Settings has the unit (NM or km)
+  and the boat speed in knots. All in the browser (`measure.js`).
 - **Map themes** (the layers button, or Settings). Each is its own map, with
   matching app chrome, place icons and seamarks:
   - **Coastal**: a light, quiet street map with a chart's sea (pale chart
@@ -135,7 +141,7 @@ What you can do with it:
   theme, account and Settings). The panel is a bottom sheet: it opens a
   place at peek (header and actions), drags to half and full on its handle,
   swipes down to close, and the map shifts so the place stays above it.
-  Map theme, Locate and Add place are buttons for the thumb; Add place puts
+  Map theme, Measure, Locate and Add place are buttons for the thumb; Add place puts
   a fixed pin over the map: move the map under it and tap Set position (or
   tap the spot). Held sideways, the sheet is a card on the left. All of
   this is in `sheet.js` and `phone.js`.

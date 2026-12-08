@@ -13,6 +13,7 @@ import { initSheet, sheetInset, onSheetSnap, phone } from './sheet.js';
 import { phonePick } from './phone.js';
 import { installButton } from './pwa.js';
 import { preparePhoto } from './photo.js';
+import { initMeasure, measuring, toggleMeasure, stopMeasure, undoMeasure, measureSettings } from './measure.js';
 
 const api = new Api();
 const $ = sel => document.querySelector(sel);
@@ -706,6 +707,7 @@ async function restorePlace(p) {
 
 function startAddPlace() {
   if (!state.me) { toast('Log in to add a place', 'error'); return; }
+  stopMeasure();
   if (state.picking) { setPicking(null); return; }
   closePanel();
   setPicking(ll => { showPick(ll); placeForm({ latlng: ll }); }, 'Click the map to place the new point');
@@ -1113,6 +1115,11 @@ locateBtn.addEventListener('click', () => {
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 });
 
+// ---------- measure ----------
+// measure.js: while measuring, map clicks add points (map.js sends them there).
+
+initMeasure({ onStart: () => { if (state.picking) setPicking(null); } });
+
 // ---------- keyboard ----------
 
 document.addEventListener('keydown', e => {
@@ -1121,10 +1128,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && closeThemePop()) return;
   const t = e.target;
   if (t.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'Escape' && measuring()) { stopMeasure(); return; }
+  if (e.key === 'Backspace' && measuring()) { e.preventDefault(); undoMeasure(); return; }
   if (e.key === 'Escape' && !$('#panel').hidden) closePanel();
   else if (e.key === 'Escape' && state.focus) exitFocus();
   else if (e.key === '/') { e.preventDefault(); search.focus(); search.select(); }
   else if (e.key === 'n' || e.key === 'a') startAddPlace();
+  else if (e.key === 'm') toggleMeasure();
 });
 
 // ---------- login ----------
@@ -1346,6 +1356,7 @@ $('#settings-btn').addEventListener('click', () => {
     el('h2', {}, 'Settings'),
     el('div', { class: 'field' }, el('span', {}, 'Theme'), themePicker()),
     seamarkToggle(),
+    measureSettings(),
     el('form', { class: 'stack', onsubmit: onSubmit(async () => {
       api.setBase(base.value);
       api.setToken(null);
@@ -1360,7 +1371,8 @@ $('#settings-btn').addEventListener('click', () => {
     el('dl', { class: 'kv' },
       el('dt', {}, el('kbd', {}, '/')), el('dd', {}, 'Search places'),
       el('dt', {}, el('kbd', {}, 'N')), el('dd', {}, 'Add a place'),
-      el('dt', {}, el('kbd', {}, 'Esc')), el('dd', {}, 'Close the panel, cancel picking, then show all kinds again')));
+      el('dt', {}, el('kbd', {}, 'M')), el('dd', {}, 'Measure a distance (Backspace takes the last point away)'),
+      el('dt', {}, el('kbd', {}, 'Esc')), el('dd', {}, 'Close the panel, cancel picking or measuring, then show all kinds again')));
   api.get('/v1/osm/status').then(s => {
     const n = document.getElementById('osm-status');
     if (n) n.textContent = s.imported_at

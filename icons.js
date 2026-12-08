@@ -306,6 +306,13 @@ const LUCIDE = {
     ["circle", 12, 12, 7],
     ["circle", 12, 12, 3],
   ],
+  ruler: [
+    ["path", "M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"],
+    ["path", "m14.5 12.5 2-2"],
+    ["path", "m11.5 9.5 2-2"],
+    ["path", "m8.5 6.5 2-2"],
+    ["path", "m17.5 15.5 2-2"],
+  ],
   crosshair: [
     ["circle", 12, 12, 10],
     ["line", 22, 12, 18, 12],
@@ -513,6 +520,7 @@ export const UI_ICONS = {
   "map-pin-plus": LUCIDE["map-pin-plus"],
   locate: LUCIDE["locate-fixed"],
   crosshair: LUCIDE.crosshair,
+  ruler: LUCIDE.ruler, // measure distances
   search: LUCIDE.search,
   sun: LUCIDE.sun,
   moon: LUCIDE.moon,

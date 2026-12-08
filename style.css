@@ -994,9 +994,12 @@ dl.kv > dt:has(kbd) { text-transform: none; }
 .measure-head .segmented > button { height: 24px; padding: 0 8px; font-size: var(--fs-xs); }
 .measure-legs {
   margin: 4px 6px 0 0; padding: 0; list-style: none; max-height: 7.5rem; overflow-y: auto;
+  display: grid; grid-template-columns: 1fr auto auto; column-gap: var(--s-4); align-content: start;
   font-size: var(--fs-sm); font-variant-numeric: tabular-nums; scrollbar-width: thin;
 }
-.measure-legs > li { display: flex; justify-content: space-between; gap: var(--s-4); padding: 2px 0; border-bottom: 1px solid var(--line-2); }
+/* leg, distance, time: one grid, so the columns line up from leg to leg */
+.measure-legs > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; padding: 2px 0; border-bottom: 1px solid var(--line-2); }
+.measure-legs > li > :not(:first-child) { text-align: right; }
 .measure-legs > li:last-child { border-bottom: 0; }
 .measure-legs > li > :first-child { color: var(--muted); }
 .measure-hint { margin: 4px 6px 0 0; font-size: var(--fs-xs); color: var(--muted); }

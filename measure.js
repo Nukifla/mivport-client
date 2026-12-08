@@ -116,14 +116,15 @@ function fmtDist(m) {
   return `${v.toFixed(v < 10 ? 2 : v < 100 ? 1 : 0)} ${UNITS[unit].label}`;
 }
 
-// Hours as "45 min", "2 h 29 min", "3 d 4 h".
+// Hours as "45 min", "2 h 29 min", and from 24 hours on in days: "1 d 4 h".
 function fmtTime(h) {
   const min = Math.round(h * 60);
   if (min < 60) return `${min} min`;
-  if (min < 48 * 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
-  const hours = Math.round(h);
+  if (min < 24 * 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+  const hours = Math.round(min / 60);
   return `${Math.floor(hours / 24)} d${hours % 24 ? ` ${hours % 24} h` : ''}`;
 }
+const sailTime = m => fmtTime(m / 1852 / speed);
 const fmtSpeed = kn => `${+kn.toFixed(1)} kn`;
 
 // ---------- measuring ----------
@@ -213,11 +214,11 @@ function render() {
     total.replaceChildren(el('b', {}, 'Measure'));
     hint.textContent = `${tap} the map to add points`;
   } else {
-    total.replaceChildren(el('b', {}, fmtDist(sum)), ' ', el('span', {}, `· ${fmtTime(sum / 1852 / speed)} at ${fmtSpeed(speed)}`));
+    total.replaceChildren(el('b', {}, fmtDist(sum)), ' ', el('span', {}, `· ${sailTime(sum)} at ${fmtSpeed(speed)}`));
     hint.textContent = phone.matches ? 'Tap the last point to undo · drag a point to move it'
       : 'Click the last point or Backspace to undo · drag to move · Esc to end';
   }
   legs.replaceChildren(...(leg.length > 1 ? leg.map((d, i) =>
-    el('li', {}, el('span', {}, `Leg ${i + 1}`), el('span', {}, fmtDist(d)))) : []));
+    el('li', {}, el('span', {}, `Leg ${i + 1}`), el('span', {}, fmtDist(d)), el('span', {}, sailTime(d)))) : []));
   legs.hidden = leg.length < 2;
 }

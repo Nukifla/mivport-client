@@ -119,7 +119,8 @@ What you can do with it:
   map to add points, drag one to move it, click the last one or press
   <kbd>Backspace</kbd> to take it away; <kbd>Esc</kbd> or the button again
   ends it. The box shows the total along the great circles, how long it
-  takes at your boat speed, and each leg. Settings has the unit (NM or km)
+  takes at your boat speed (in days from 24 hours), and each leg with
+  its distance and time. Settings has the unit (NM or km)
   and the boat speed in knots. All in the browser (`measure.js`).
 - **Map themes** (the layers button, or Settings). Each is its own map, with
   matching app chrome, place icons and seamarks:

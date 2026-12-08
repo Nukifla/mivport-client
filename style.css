@@ -972,6 +972,46 @@ dl.kv > dt:has(kbd) { text-transform: none; }
 #toast.success { background: linear-gradient(90deg, var(--ok) 0 4px, var(--inverse-bg) 4px); padding-left: 18px; }
 #toast.error { background: var(--alarm); color: var(--alarm-fg); }
 
+/* ---------- measure (measure.js) ---------- */
+
+#map.measuring .maplibregl-canvas { cursor: crosshair !important; }
+#map.measuring.measure-hover .maplibregl-canvas { cursor: grab !important; }
+#map.measuring.measure-drag .maplibregl-canvas { cursor: grabbing !important; }
+.measure-box {
+  position: absolute; z-index: 900; left: var(--gap); bottom: 34px; /* level with the map buttons */
+  width: 380px; max-width: calc(100vw - 2 * var(--gap) - 64px);
+  padding: 6px 6px 8px 12px;
+  background: var(--surface); color: var(--fg);
+  border: 1px solid var(--glass-line); border-radius: var(--r-md); box-shadow: var(--shadow-md);
+  animation: pop-in var(--duration-fast) var(--ease-sheet);
+}
+.measure-head { display: flex; align-items: center; gap: 8px; }
+.measure-head > svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.measure-total { flex: 1 1 auto; min-width: 0; font-variant-numeric: tabular-nums; }
+.measure-total b { font-weight: 650; font-size: var(--fs-lg); }
+.measure-total > span { white-space: nowrap; } /* the time wraps as a whole */
+.measure-head .segmented { padding: 2px; }
+.measure-head .segmented > button { height: 24px; padding: 0 8px; font-size: var(--fs-xs); }
+.measure-legs {
+  margin: 4px 6px 0 0; padding: 0; list-style: none; max-height: 7.5rem; overflow-y: auto;
+  font-size: var(--fs-sm); font-variant-numeric: tabular-nums; scrollbar-width: thin;
+}
+.measure-legs > li { display: flex; justify-content: space-between; gap: var(--s-4); padding: 2px 0; border-bottom: 1px solid var(--line-2); }
+.measure-legs > li:last-child { border-bottom: 0; }
+.measure-legs > li > :first-child { color: var(--muted); }
+.measure-hint { margin: 4px 6px 0 0; font-size: var(--fs-xs); color: var(--muted); }
+.speed-row { display: flex; align-items: center; gap: var(--s-2); }
+.speed-row > input { width: 6rem; }
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  /* above the attribution (i), clear of the map buttons; moves with the sheet */
+  .measure-box {
+    left: max(var(--gap), env(safe-area-inset-left));
+    bottom: calc(max(var(--sheet-cover, 0px), env(safe-area-inset-bottom)) + 44px);
+    transition: bottom var(--duration-sheet) var(--ease-sheet), opacity var(--duration-fast);
+  }
+  :root.sheet-tall .measure-box, :root.picking .measure-box { opacity: 0; pointer-events: none; }
+}
+
 /* ---------- MapLibre ---------- */
 
 .maplibregl-map { font: inherit; font-size: var(--fs-sm); }

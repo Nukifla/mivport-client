@@ -11,8 +11,10 @@
 //     in the browser for Night (the `redsea://` protocol below); can be
 //     switched off in Settings (setSeamarks);
 //   - places: one GeoJSON source (promoteId "id", replaced with setData),
-//     a selection ring, and the kind glyphs at every zoom (mivnav's look:
-//     a bare Lucide glyph in its group color over a halo);
+//     and the kind glyphs at every zoom (mivnav's look: a bare Lucide glyph
+//     in its group color over a halo); the selected place is a copy in a
+//     source of its own (a ring and a larger glyph), so selecting does not
+//     lay out every place again;
 //   - your position (accuracy circle and dot).
 // A theme change builds the whole style again and swaps it in (setStyle,
 // diff: false); places, your position and the selection carry over, and
@@ -52,7 +54,7 @@ const tierOf = group => TIER[group] ?? TIER.other;
 /** The zoom from which places of this group show. */
 export function groupMinZoom(group) { return GROUP_ZOOMS[tierOf(group)][1]; }
 
-const PLACES = 'places';
+const PLACES = 'places', SELECTED = 'places-sel';
 const L_SEL = 'places-selected', L_ICON_TOP = 'places-icon-selected';
 // One icon layer per tier, drawn harbours on top; the selected icon above all.
 const tierLayer = i => `places-icon-${GROUP_ZOOMS[i][0]}`;
@@ -65,6 +67,7 @@ let places = EMPTY;      // what the places source shows (kept for a style swap)
 let me = EMPTY;
 let meRadius = 0;      // accuracy circle radius (an expression over zoom)
 let selectedId = null;
+let selected = EMPTY;  // what the selection source shows: the selected place, if it is among `places`
 let labelsFrom;         // the basemap's first label layer: places go under it, outside a focus
 let focused = false;    // a kind focus: one kind, larger zoomed out (setFocused)
 const baseStyles = new Map(); // OpenFreeMap style name -> Promise of its JSON
@@ -319,7 +322,10 @@ function buildStyle(theme, base) {
   delete style.name;
   Object.assign(style.sources, {
     ...(seamarksOn ? { seamarks: seamarkSource(t) } : {}),
-    [PLACES]: { type: 'geojson', data: places, promoteId: 'id' },
+    // Points need no detail past zoom 14: closer in, its tiles are scaled
+    // (fewer tiles to cut when zooming in).
+    [PLACES]: { type: 'geojson', data: places, promoteId: 'id', maxzoom: 14 },
+    [SELECTED]: { type: 'geojson', data: selected },
     [ME]: { type: 'geojson', data: me },
   });
   // Seamarks and places go under the basemap's labels (after its last
@@ -371,12 +377,10 @@ function glyphImage(theme, group, kind, st) {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-const isSelected = () => ['==', ['get', 'id'], selectedId ?? ''];
-
 // Icons grow with the zoom, harbours and anchorages a bit more; the
-// selected one is larger still.
-function iconSize() {
-  const at = base => ['*', ['case', isSelected(), 1.3, 1], ['+', base, ['*', 0.05, ['get', 'rank']]]];
+// selected one (sel) is larger still.
+function iconSize(sel = false) {
+  const at = base => ['*', sel ? 1.3 : 1, ['+', base, ['*', 0.05, ['get', 'rank']]]];
   // A kind focus shows one kind, so it can be drawn as large as harbours are close up.
   if (focused) return ['interpolate', ['linear'], ['zoom'], 5, at(0.8), 10, at(0.85), 13, at(0.95), 16, at(1.05)];
   return ['interpolate', ['linear'], ['zoom'], 5, at(0.5), 7, at(0.55), 10, at(0.75), 13, at(0.9), 16, at(1.05)];
@@ -398,20 +402,20 @@ function collision() {
 const sortKey = () => ['get', 'rank'];
 
 function placeLayers(theme) {
-  const icon = (id, filter, minzoom) => ({
-    id, type: 'symbol', source: PLACES, filter, ...(minzoom ? { minzoom } : {}),
-    layout: { 'icon-image': iconId(theme), 'icon-size': iconSize(), ...collision(), 'symbol-sort-key': sortKey() },
+  const icon = (id, source, filter, minzoom, sel) => ({
+    id, type: 'symbol', source, ...(filter ? { filter } : {}), ...(minzoom ? { minzoom } : {}),
+    layout: { 'icon-image': iconId(theme), 'icon-size': iconSize(sel), ...collision(), 'symbol-sort-key': sortKey() },
   });
   return [
     // A ring behind the selected icon.
-    { id: L_SEL, type: 'circle', source: PLACES, filter: isSelected(),
+    { id: L_SEL, type: 'circle', source: SELECTED,
       paint: { ...selectionPaint(theme), 'circle-opacity': 0.14, 'circle-stroke-width': 2, 'circle-stroke-opacity': 0.9,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 12, 10, 14, 13, 17, 16, 19],
         'circle-pitch-alignment': 'map' } },
     // Bottom tier first, so harbours draw on top.
     ...GROUP_ZOOMS.map((_, i) => i).reverse().map(i =>
-      icon(tierLayer(i), ['==', ['get', 'tier'], i], focused ? 0 : GROUP_ZOOMS[i][1])),
-    icon(L_ICON_TOP, isSelected(), 0),
+      icon(tierLayer(i), PLACES, ['==', ['get', 'tier'], i], focused ? 0 : GROUP_ZOOMS[i][1])),
+    icon(L_ICON_TOP, SELECTED, null, 0, true),
   ];
 }
 
@@ -433,6 +437,16 @@ export function setPlaces(features, groupOf) {
     }),
   };
   map.getSource(PLACES)?.setData(places);
+  showSelected();
+}
+
+// The selected place into its own source (empty when it isn't shown).
+function showSelected() {
+  const f = selectedId == null ? null : places.features.find(f => f.properties.id === selectedId);
+  const next = f ? { type: 'FeatureCollection', features: [f] } : EMPTY;
+  if (next === EMPTY && selected === EMPTY) return;
+  selected = next;
+  map.getSource(SELECTED)?.setData(selected);
 }
 
 /** A kind focus is on (the places are of one kind): icons larger zoomed out. */
@@ -442,7 +456,7 @@ export function setFocused(on) {
   if (!map.getLayer(L_ICON_TOP)) return; // the next style picks it up
   TIER_LAYERS.forEach((l, i) => map.setLayerZoomRange(l, on ? 0 : GROUP_ZOOMS[i][1], 24));
   for (const l of PLACE_LAYERS) {
-    map.setLayoutProperty(l, 'icon-size', iconSize());
+    map.setLayoutProperty(l, 'icon-size', iconSize(l === L_ICON_TOP));
     for (const [k, v] of Object.entries(collision())) map.setLayoutProperty(l, k, v);
   }
   // Above the labels in a focus (under your position), else back under them.
@@ -454,10 +468,7 @@ export function setFocused(on) {
 export function setSelected(id) {
   if (id === selectedId) return;
   selectedId = id;
-  if (!map.getLayer(L_SEL)) return; // the next style picks it up
-  map.setFilter(L_SEL, isSelected());
-  map.setFilter(L_ICON_TOP, isSelected());
-  for (const l of PLACE_LAYERS) map.setLayoutProperty(l, 'icon-size', iconSize());
+  showSelected();
 }
 
 // ---------- the map ----------
@@ -499,6 +510,7 @@ map.on('styleimagemissing', e => {
 // After every style swap: the data that changed meanwhile.
 map.on('style.load', () => {
   map.getSource(PLACES)?.setData(places);
+  map.getSource(SELECTED)?.setData(selected);
   map.getSource(ME)?.setData(me);
 });
 
@@ -555,18 +567,34 @@ function topPlace(features, { x, y }) {
   return features.sort((a, b) => b.properties.rank - a.properties.rank || dist(a) - dist(b))[0];
 }
 
-map.on('mousemove', PLACE_LAYERS, e => {
-  const f = topPlace(e.features, e.point);
+// Looked up at most once a frame, and not while the map is dragged or
+// moving (a query per mousemove would cost frames while panning).
+let hoverAt = null;
+map.on('mousemove', e => {
+  if (e.originalEvent.buttons || map.isMoving()) return;
+  if (!hoverAt) requestAnimationFrame(hover);
+  hoverAt = e.point;
+});
+map.on('mouseout', () => { hoverAt = null; unhover(); });
+map.on('dragstart', () => { hoverAt = null; unhover(); });
+function hover() {
+  const pt = hoverAt;
+  hoverAt = null;
+  if (!pt) return;
+  const hits = map.queryRenderedFeatures(pt, { layers: PLACE_LAYERS.filter(l => map.getLayer(l)) });
+  const f = hits.length ? topPlace(hits, pt) : null;
+  if (!f) return unhover();
   map.getCanvas().style.cursor = 'pointer';
   if (f.properties.id === hoverId) return;
   hoverId = f.properties.id;
   tip.setLngLat(f.geometry.coordinates).setText(labelOf(f.properties)).addTo(map);
-});
-map.on('mouseleave', PLACE_LAYERS, () => {
+}
+function unhover() {
+  if (hoverId == null && !map.getCanvas().style.cursor) return;
   map.getCanvas().style.cursor = '';
   hoverId = null;
   tip.remove();
-});
+}
 
 /** Hover text for a place's properties ({id, name, kind, group, st}). */
 export function setTipText(fn) { labelOf = fn; }

@@ -27,13 +27,14 @@ What you can do with it:
   zoom, anchorages from 8, services from 10, facilities from 12, shore
   and other from 13. Harbours are drawn on top. Use **Kinds** to filter. The places come from the
   search index below (every place, kept fresh by `/v1/changes`), so
-  panning and zooming make no API calls; `/v1/places` for the view is used
+  panning and zooming make no API calls; the map gets only the places in a
+  window around the view, so 600 000 places stay smooth; `/v1/places` for the view is used
   only until the index is ready, or if the API has no exports. Edits by
   others show within a minute, your own at once.
 - **Search** every place by name or kind (<kbd>/</kbd>, arrow keys, Enter),
   ignoring case and accents ("aero" finds Ærø). The API has no text search,
   so `search.js` downloads the slim search export (`all.search.jsonl.gz`,
-  about 0.5 MB) once per OSM import, keeps it in IndexedDB and follows
+  about 14 MB for the whole planet) once per OSM import, keeps it in IndexedDB and follows
   `/v1/changes`; until that is ready, or if the API has no exports, it
   searches the places on the map.
 - **Search for a kind.** A query that names a kind from `/v1/kinds`

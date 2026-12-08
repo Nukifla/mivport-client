@@ -102,8 +102,30 @@ export function createSearchIndex(api, { kinds }) {
   reset();
 
   // A search record ({id, name, kind, lon, lat, source}) into an index map.
+  // Its search key (keyOf) is made when first needed, or while the browser
+  // is idle (warmKeys): folding 600 000 names at load would hold up the page.
   const put = (map, r) =>
-    map.set(r.id, { id: r.id, name: r.name ?? null, kind: r.kind, lon: r.lon, lat: r.lat, source: r.source, key: keyOf(r.name) });
+    map.set(r.id, { id: r.id, name: r.name ?? null, kind: r.kind, lon: r.lon, lat: r.lat, source: r.source, key: undefined });
+  const keyOfEntry = e => e.key ??= keyOf(e.name);
+
+  // Fill in the search keys a slice at a time while the browser is idle.
+  let warming = null;
+  function warmKeys() {
+    if (warming) return;
+    const idle = window.requestIdleCallback ?? (cb => setTimeout(() => cb({ timeRemaining: () => 8 }), 50));
+    let it = st.byId.values(), my = st.byId;
+    warming = true;
+    const step = dl => {
+      if (my !== st.byId) { it = st.byId.values(); my = st.byId; } // a new index meanwhile
+      for (let n = 0; ; n++) {
+        if ((n & 255) === 0 && dl.timeRemaining() < 1) return idle(step);
+        const r = it.next();
+        if (r.done) { warming = null; return; }
+        keyOfEntry(r.value);
+      }
+    };
+    idle(step);
+  }
 
   // ----- persist -----
 
@@ -149,6 +171,7 @@ export function createSearchIndex(api, { kinds }) {
       st.state = 'ready';
       st.timings.cacheMs = Math.round(performance.now() - t0);
       emit();
+      warmKeys();
     }
     let manifest;
     try {
@@ -263,6 +286,7 @@ export function createSearchIndex(api, { kinds }) {
     console.info('search index:', st.timings.download);
     emit();
     save();
+    warmKeys();
   }
 
   // Does /v1/osm/status report a newer import than the export has?
@@ -304,8 +328,10 @@ export function createSearchIndex(api, { kinds }) {
         st.seq = since;
         st.syncedAt = Date.now();
         st.timings.sync = { ms: Math.round(performance.now() - t0), revisions: applied };
-        if (applied) { st.version++; emit(); }
-        save(); // also keeps syncedAt
+        // Saved only when something changed: the stored copy is the whole
+        // index, and writing it out holds up the page for a moment. (A load
+        // syncs anyway, so a stale stored syncedAt costs nothing.)
+        if (applied) { st.version++; emit(); save(); }
       } catch (e) {
         console.warn('search index sync failed', e);
       } finally {
@@ -365,7 +391,7 @@ export function createSearchIndex(api, { kinds }) {
     const cosLat = Math.cos((center?.lat ?? 0) * Math.PI / 180);
     const hits = [];
     for (const e of st.byId.values()) {
-      const key = e.key;
+      const key = keyOfEntry(e);
       let worst = 0;
       for (let i = 0; i < qt.length; i++) {
         const t = qt[i];
@@ -416,11 +442,58 @@ export function createSearchIndex(api, { kinds }) {
     const key = `${st.version} ${b.west} ${b.south} ${b.east} ${b.north}`;
     if (key !== inAt) {
       inCounts = new Map();
-      for (const e of st.byId.values())
-        if (e.lat >= b.south && e.lat <= b.north && e.lon >= b.west && e.lon <= b.east) inCounts.set(e.kind, (inCounts.get(e.kind) ?? 0) + 1);
+      eachIn(b, e => inCounts.set(e.kind, (inCounts.get(e.kind) ?? 0) + 1));
       inAt = key;
     }
     return inCounts;
+  }
+
+  // ----- by position -----
+
+  // The places in 1° cells (rebuilt when the index changes), so the map can
+  // ask for what is around the view without walking every place.
+  let gridAt = -1, grid = new Map();
+  const cellOf = (lon, lat) => (Math.floor(lat) + 90) * 360 + (Math.floor(lon) + 180);
+  function cells() {
+    if (gridAt !== st.version) {
+      grid = new Map();
+      for (const e of st.byId.values()) {
+        const c = cellOf(e.lon, e.lat);
+        const a = grid.get(c);
+        if (a) a.push(e); else grid.set(c, [e]);
+      }
+      gridAt = st.version;
+    }
+    return grid;
+  }
+  // fn(entry) for each place in the bounds. The map's bounds can run past
+  // ±180° (world copies): those parts are wrapped onto the real longitudes.
+  function eachIn(b, fn) {
+    const g = cells();
+    const south = Math.max(-90, b.south), north = Math.min(90, b.north);
+    const wide = b.east - b.west >= 360;
+    const west = wide ? -180 : b.west, east = wide ? 180 : b.east;
+    const wrap = x => ((x + 180) % 360 + 360) % 360 - 180;
+    const seen = new Set(); // a cell reached twice through world copies
+    for (let y = Math.floor(south); y <= Math.min(89, Math.floor(north)); y++)
+      for (let x = Math.floor(west); x <= Math.floor(east) && x < Math.floor(west) + 360; x++) {
+        const cx = wrap(x), c = cellOf(cx, y);
+        if (seen.has(c)) continue;
+        seen.add(c);
+        const a = g.get(c);
+        if (!a) continue;
+        // The part of the bounds over this copy of the cell, in real longitudes.
+        const shift = x - cx, w = west - shift, e = east - shift;
+        for (const p of a) if (p.lat >= south && p.lat <= north && p.lon >= w && p.lon <= e) fn(p);
+      }
+  }
+
+  /** The indexed places of these kinds (a Set) in these bounds, or null until ready. */
+  function ofKindsIn(kindSet, b) {
+    if (st.state !== 'ready') return null;
+    const out = [];
+    eachIn(b, e => { if (kindSet.has(e.kind)) out.push(e); });
+    return out;
   }
 
   /** Every indexed place of these kinds (a Set), or null until ready. */
@@ -436,6 +509,7 @@ export function createSearchIndex(api, { kinds }) {
     kindCounts,
     kindCountsIn,
     ofKinds,
+    ofKindsIn,
     version: () => st.version,
     syncIfStale,
     sync: () => syncChanges(),

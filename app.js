@@ -161,12 +161,21 @@ onMoveEnd(() => {
 
 // The map is drawn from the search index (search.js): every place, once,
 // kept fresh by the change feed, so panning costs the API nothing. The
-// source holds every place of the shown kinds and is set again only when
-// those kinds or the index change; a pan only recounts. Until the index is
-// ready (or if the API has no exports) places come from /v1/places for the
-// view. Shown kinds: the Kinds filter, each group from its zoom
-// (GROUP_ZOOMS); a kind focus shows its kinds at every zoom.
-let drawnKey = null; // what the source holds when drawn from the index: "<kinds>@<index version>"
+// index can hold the whole planet (600 000 places), too many for the map to
+// take at once, so the source holds the places of the shown kinds in a
+// window around the view (the view and as much again on each side), and is
+// set again only when the view leaves it, or the kinds or the index change;
+// a pan inside it only recounts. Until the index is ready (or if the API
+// has no exports) places come from /v1/places for the view. Shown kinds:
+// the Kinds filter, each group from its zoom (GROUP_ZOOMS); a kind focus
+// shows its kinds at every zoom.
+let drawnKey = null;  // what the source holds when drawn from the index: "<kinds>@<index version>"
+let drawnWin = null;  // and the window it covers ({west, south, east, north})
+const within = (b, w) => b.west >= w.west && b.east <= w.east && b.south >= w.south && b.north <= w.north;
+function windowAround(b) {
+  const dx = b.east - b.west, dy = b.north - b.south;
+  return { west: b.west - dx, east: b.east + dx, south: Math.max(-90, b.south - dy), north: Math.min(90, b.north + dy) };
+}
 async function loadPlaces() {
   const seq = ++loadSeq;
   searchIndex.ensure();
@@ -176,16 +185,18 @@ async function loadPlaces() {
   const n0 = kinds.length;
   if (!f) kinds = kinds.filter(k => groupMinZoom(groupOf(k)) <= mapZoom());
   const zoomedOut = kinds.length < n0;
-  if (!kinds.length) { drawnKey = null; showPlaces([]); setStatus(n0 ? 'Zoom in to see places' : 'No kinds selected'); return; }
+  if (!kinds.length) { drawnKey = drawnWin = null; showPlaces([]); setStatus(n0 ? 'Zoom in to see places' : 'No kinds selected'); return; }
   const showCount = (n, truncated = false) => f ? showFocusCount(n, truncated)
     : setStatus(`${n.toLocaleString()}${truncated ? '+' : ''} place${n === 1 ? '' : 's'} in view` +
       (zoomedOut ? ' · zoom in for more' : ''));
 
-  const entries = searchIndex.ofKinds(new Set(kinds));
-  if (entries) {
+  if (searchIndex.status().state === 'ready') {
     const key = `${kinds.sort().join(',')}@${searchIndex.version()}`;
-    if (drawnKey !== key) {
+    const view = viewBounds();
+    if (drawnKey !== key || !drawnWin || !within(view, drawnWin)) {
       drawnKey = key;
+      drawnWin = windowAround(view);
+      const entries = searchIndex.ofKindsIn(new Set(kinds), drawnWin);
       showPlaces(entries.map(e => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [e.lon, e.lat] },
         properties: { id: e.id, name: e.name, kind: e.kind, source: e.source, status: 'active' } })));
     }
@@ -201,7 +212,7 @@ async function loadPlaces() {
   try {
     const fc = await api.get(`/v1/places?bbox=${bbox.join(',')}&kind=${kinds.join(',')}&limit=3000`);
     if (seq !== loadSeq) return; // a newer load is under way (or the index took over)
-    drawnKey = null;
+    drawnKey = drawnWin = null;
     showPlaces(fc.features);
     showCount(fc.features.length, fc.truncated);
   } catch (err) {

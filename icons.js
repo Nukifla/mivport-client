@@ -272,6 +272,28 @@ const LUCIDE = {
     ["circle", 9, 9, 2],
     ["path", "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"],
   ],
+  mail: [
+    ["path", "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"],
+    ["rect", 2, 4, 20, 16, 2],
+  ],
+  bug: [
+    ["path", "M12 20v-9"],
+    ["path", "M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"],
+    ["path", "M14.12 3.88 16 2"],
+    ["path", "M21 21a4 4 0 0 0-3.81-4"],
+    ["path", "M21 5a4 4 0 0 1-3.55 3.97"],
+    ["path", "M22 13h-4"],
+    ["path", "M3 21a4 4 0 0 1 3.81-4"],
+    ["path", "M3 5a4 4 0 0 0 3.55 3.97"],
+    ["path", "M6 13H2"],
+    ["path", "m8 2 1.88 1.88"],
+    ["path", "M9 7.13V6a3 3 0 1 1 6 0v1.13"],
+  ],
+  lightbulb: [
+    ["path", "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"],
+    ["path", "M9 18h6"],
+    ["path", "M10 22h4"],
+  ],
   upload: [
     ["path", "M12 3v12"],
     ["path", "m17 8-5-5-5 5"],
@@ -534,6 +556,9 @@ export const UI_ICONS = {
   "eye-off": LUCIDE["eye-off"],
   refresh: LUCIDE["refresh-cw"],
   spinner: LUCIDE["loader-circle"],
+  mail: LUCIDE.mail,
+  bug: LUCIDE.bug,
+  lightbulb: LUCIDE.lightbulb,
   shield: LUCIDE.shield, // moderator
 };
 

@@ -6,9 +6,8 @@
 //   Coastal Dark the same, dark
 //   Chart        a paper nautical chart (OpenFreeMap Positron, restyled)
 //   Satellite HD Esri World Imagery with labels and roads on top
-//   Coastal Square, Chart Square: the same maps, square-cornered chrome
 //
-// With nothing chosen yet, it is Coastal Square.
+// All have square-cornered chrome. With nothing chosen yet, it is Coastal.
 //
 // The choice is kept in localStorage under `mivport.theme`. The resolved theme is
 // applied as `data-theme="<id>"` on <html>; a tiny inline script in
@@ -116,12 +115,6 @@ export const THEMES = [
     swatch: { land: '#46523a', water: '#0d2a3a', park: '#2e4424', road: '#d8d2c0', major: '#ffc94d', label: '#ffffff', photo: true } },
 ];
 
-// Square-cornered variants: the same map, only the chrome changes (style.css).
-for (const [id, label] of [['coastal', 'Coastal Square'], ['chart', 'Chart Square']]) {
-  const base = THEMES.find(t => t.id === id);
-  THEMES.splice(THEMES.indexOf(base) + 1, 0, { ...base, id: `${id}-square`, label, note: `${base.label} with square corners` });
-}
-
 /** The THEMES entry for an id (default: the theme shown now). */
 export function themeInfo(id = resolvedTheme()) { return THEMES.find(t => t.id === id); }
 
@@ -134,8 +127,9 @@ export const LEGACY = {
   dark: 'coastal-dark', dusk: 'coastal-dark', graphite: 'coastal-dark', 'streets-dark': 'coastal-dark',
   night: 'coastal-dark', blueprint: 'coastal-dark',
   paper: 'chart', sunset: 'chart', vintage: 'chart', heritage: 'chart', satellite: 'satellite-hd',
+  'coastal-square': 'coastal', 'chart-square': 'chart',
 };
-const DEFAULT = 'coastal-square';
+const DEFAULT = 'coastal';
 
 const listeners = new Set();
 

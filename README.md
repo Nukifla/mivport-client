@@ -123,14 +123,16 @@ What you can do with it:
   - **Chart**: a paper nautical chart, with coastline, shallow-water band
     and chart lettering (OpenFreeMap Positron restyled);
   - **Satellite HD**: Esri World Imagery with roads and labels, sharp to
-    street level;
-  - **Coastal Square** and **Chart Square**: Coastal and Chart with
-    square corners on panels, buttons and chips.
+    street level.
 
-  Until you pick one, it is Coastal Square.
+  All themes have square corners on panels, buttons and chips. Until you
+  pick one, it is Coastal.
 - **Settings** also turns the OpenSeaMap seamarks off or on (also in the
   theme picker), sets the API address, and shows how fresh the OSM data
   is.
+- **Feedback** (in Settings): Report a bug, Suggest a feature or Send
+  feedback opens the user's email app with a message to mivport@nukifla.com,
+  with the page, map view, theme, API, account and browser filled in below.
 - **On a phone** the bar is one row (search, and a menu for Kinds, Map
   theme, account and Settings). The panel is a bottom sheet: it opens a
   place at peek (header and actions), drags to half and full on its handle,

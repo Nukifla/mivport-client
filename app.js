@@ -5,7 +5,7 @@ import { THEMES, getTheme, setTheme, onThemeChange } from './theme.js';
 import {
   GROUP_ZOOMS, groupMinZoom, setPlaces, setSelected, onMoveEnd, viewBounds, mapZoom, setTipText, onMapClick,
   revealOnMap as revealAt, showMyPosition, showPick, onPinMoved, clearPick as removePin,
-  seamarksShown, setSeamarks, frameOn, setFocused,
+  seamarksShown, setSeamarks, frameOn, setFocused, map,
 } from './map.js';
 import { initForms, placeForm, placeDetails } from './form.js';
 import { createSearchIndex, fold, distanceHint, matchKinds, pluralLabel } from './search.js';
@@ -268,6 +268,16 @@ function showPanel(...content) {
   body.replaceChildren(...content.flat().filter(c => c != null && c !== false));
   $('#panel').hidden = false;
   $('#panel').scrollTop = 0;
+  delete $('#panel').dataset.owner;
+}
+// Mark the open panel as a bar button's (settings, user, kinds, theme), so a
+// second press of that button closes it.
+function ownPanel(owner) { $('#panel').dataset.owner = owner; }
+/** Close the panel if `owner`'s is open; true if it did. */
+function closeOwnPanel(owner) {
+  if ($('#panel').hidden || $('#panel').dataset.owner !== owner) return false;
+  closePanel();
+  return true;
 }
 function closePanel() {
   $('#panel').hidden = true;
@@ -775,9 +785,10 @@ function showKinds() {
           e.target.checked ? state.enabled.add(k.name) : state.enabled.delete(k.name);
           saveKinds();
         } }), kindIco(k.name), k.label))))));
+  ownPanel('kinds');
 }
 $('#filter-btn').prepend(icon('filter'));
-$('#filter-btn').addEventListener('click', showKinds);
+$('#filter-btn').addEventListener('click', () => { if (!closeOwnPanel('kinds')) showKinds(); });
 
 // ---------- kind focus ----------
 // Choosing "Supermarkets" in search: the map shows only that kind (or a
@@ -1131,6 +1142,7 @@ document.addEventListener('keydown', e => {
 
 $('#user-btn').prepend(icon('log-in'));
 $('#user-btn').addEventListener('click', () => {
+  if (closeOwnPanel('user')) return;
   if (state.me) {
     const keys = el('section', {}, el('p', { class: 'muted' }, 'Loading API keys…'));
     showPanel(
@@ -1146,6 +1158,7 @@ $('#user-btn').addEventListener('click', () => {
         toast('Logged out', 'success');
       }) })),
       keys);
+    ownPanel('user');
     renderApiKeys(keys);
     return;
   }
@@ -1172,6 +1185,7 @@ $('#user-btn').addEventListener('click', () => {
           const b = e.currentTarget;
           guard(() => login(true)).finally(() => { b.disabled = false; });
         } }))));
+  ownPanel('user');
   username.focus();
 });
 
@@ -1257,7 +1271,10 @@ $('#theme-btn').setAttribute('aria-haspopup', 'true');
 $('#theme-btn').addEventListener('click', () => {
   if (closeThemePop()) return;
   // Phone: the themes in the sheet.
-  if (phone.matches) { showPanel(el('h2', {}, 'Map theme'), seamarkToggle(), themePicker()); return; }
+  if (phone.matches) {
+    if (!closeOwnPanel('theme')) { showPanel(el('h2', {}, 'Map theme'), seamarkToggle(), themePicker()); ownPanel('theme'); }
+    return;
+  }
   document.body.append(el('div', { class: 'theme-pop', role: 'dialog', 'aria-label': 'Map theme' },
     el('span', { class: 'title' }, 'Map theme'), themePicker(), seamarkToggle()));
   $('#theme-btn').setAttribute('aria-expanded', 'true');
@@ -1337,10 +1354,48 @@ function themePicker() {
       el('span', { class: 'note' }, t.note))));
 }
 
+// ---------- feedback ----------
+
+const FEEDBACK_TO = 'mivport@nukifla.com';
+const FEEDBACK = [
+  { type: 'bug', icon: 'bug', label: 'Report a bug', subject: 'Bug', prompt: 'What happened, and what did you expect?' },
+  { type: 'feature', icon: 'lightbulb', label: 'Suggest a feature', subject: 'Feature request', prompt: 'What would you like mivport to do?' },
+  { type: 'feedback', icon: 'mail', label: 'Send feedback', subject: 'Feedback', prompt: '' },
+];
+
+// A mailto: link with the context a bug report needs filled in below the
+// user's text (page, map view, theme, API, account, browser).
+function feedbackHref(f) {
+  const c = map.getCenter();
+  const info = [
+    `Page: ${location.href}`,
+    `Map: ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} z${map.getZoom().toFixed(1)}`,
+    `Theme: ${getTheme()}${seamarksShown() ? ', seamarks on' : ''}`,
+    `API: ${api.base}`,
+    `User: ${state.me ? `${state.me.username} (${state.me.role})` : 'not logged in'}`,
+    `Screen: ${innerWidth}x${innerHeight} @${devicePixelRatio}x`,
+    `Browser: ${navigator.userAgent}`,
+  ];
+  const body = `${f.prompt ? f.prompt + '\n\n' : ''}\n\n\n-- \n${info.join('\n')}\n`;
+  return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(`[mivport] ${f.subject}: `)}&body=${encodeURIComponent(body)}`;
+}
+
+function feedbackSection() {
+  return el('div', { class: 'field' },
+    el('span', {}, 'Feedback'),
+    el('div', { class: 'feedback-btns' }, ...FEEDBACK.map(f =>
+      // Built on click, so the map view and page are the current ones.
+      btn(f.icon, f.label, { 'data-feedback': f.type, title: `Opens your email app (to ${FEEDBACK_TO})`,
+        onclick: () => { location.href = feedbackHref(f); } }))),
+    el('p', { class: 'muted' }, 'Or write to ', el('a', { href: `mailto:${FEEDBACK_TO}` }, FEEDBACK_TO),
+      '. All messages are welcome.'));
+}
+
 // ---------- settings ----------
 
 $('#settings-btn').append(icon('settings'));
 $('#settings-btn').addEventListener('click', () => {
+  if (closeOwnPanel('settings')) return;
   const base = el('input', { type: 'url', value: api.base, required: true });
   showPanel(
     el('h2', {}, 'Settings'),
@@ -1355,12 +1410,14 @@ $('#settings-btn').addEventListener('click', () => {
       el('label', {}, el('span', {}, 'API address'), base),
       el('button', { class: 'primary', type: 'submit' }, icon('check'), 'Save')),
     installButton(() => btn('plus', 'Install app', { title: 'Install mivport as an app on this device' })),
+    feedbackSection(),
     el('p', { class: 'muted' }, 'OSM status: ', el('span', { id: 'osm-status' }, '…')),
     el('h3', {}, 'Keyboard'),
     el('dl', { class: 'kv' },
       el('dt', {}, el('kbd', {}, '/')), el('dd', {}, 'Search places'),
       el('dt', {}, el('kbd', {}, 'N')), el('dd', {}, 'Add a place'),
       el('dt', {}, el('kbd', {}, 'Esc')), el('dd', {}, 'Close the panel, cancel picking, then show all kinds again')));
+  ownPanel('settings');
   api.get('/v1/osm/status').then(s => {
     const n = document.getElementById('osm-status');
     if (n) n.textContent = s.imported_at

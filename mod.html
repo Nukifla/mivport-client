@@ -9,8 +9,9 @@
   (function () {
     var t = null;
     try { t = localStorage.getItem('mivport.theme'); } catch (e) {}
-    if (!/^(coastal|coastal-square|coastal-dark|chart|chart-square|satellite-hd)$/.test(t || ''))
-      t = 'coastal-square';
+    t = { 'coastal-square': 'coastal', 'chart-square': 'chart' }[t] || t;
+    if (!/^(coastal|coastal-dark|chart|satellite-hd)$/.test(t || ''))
+      t = 'coastal';
     document.documentElement.dataset.theme = t;
   })();
 </script>

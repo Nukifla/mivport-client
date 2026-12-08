@@ -24,9 +24,10 @@
     t = { light: 'coastal', day: 'coastal', osm: 'coastal', streets: 'coastal',
           dark: 'coastal-dark', dusk: 'coastal-dark', graphite: 'coastal-dark', 'streets-dark': 'coastal-dark',
           night: 'coastal-dark', blueprint: 'coastal-dark',
-          paper: 'chart', sunset: 'chart', vintage: 'chart', heritage: 'chart', satellite: 'satellite-hd' }[t] || t;
-    if (!/^(coastal|coastal-square|coastal-dark|chart|chart-square|satellite-hd)$/.test(t || ''))
-      t = 'coastal-square';
+          paper: 'chart', sunset: 'chart', vintage: 'chart', heritage: 'chart', satellite: 'satellite-hd',
+          'coastal-square': 'coastal', 'chart-square': 'chart' }[t] || t;
+    if (!/^(coastal|coastal-dark|chart|satellite-hd)$/.test(t || ''))
+      t = 'coastal';
     document.documentElement.dataset.theme = t;
   })();
 </script>

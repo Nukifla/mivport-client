@@ -39,7 +39,7 @@
 
 /* Coastal: Streets' clean chrome with a chart-blue accent; harbours in
    chart magenta. */
-[data-theme=coastal], [data-theme=coastal-square] {
+[data-theme=coastal] {
   --accent: #1d64a8;
   --map-bg: #dcebf7;
   --g-harbour: #b0157a; --g-anchoring: #6b3fa0; --g-service: #d0620f;
@@ -49,7 +49,7 @@
 }
 
 /* Chart: paper, ink, a serif. Harbours in chart magenta. */
-[data-theme=chart], [data-theme=chart-square] {
+[data-theme=chart] {
   --chrome: #fbf7ec; --chrome-2: #f1e9d4;
   --fg: #1d1a14; --fg-2: #5e5644; --fg-3: #918670;
   --line: #d8caa6; --line-2: #e7dcc0;
@@ -630,6 +630,7 @@ form.stack label { display: flex; flex-direction: column; gap: 5px; }
 form.stack label > span { font-weight: 600; font-size: var(--fs-sm); color: var(--fg-soft); }
 form.stack > button[type=submit] { align-self: flex-start; }
 .row { display: flex; gap: var(--s-2); }
+.feedback-btns { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .row > * { flex: 1; min-width: 0; }
 
 fieldset { border: 1px solid var(--line-2); border-radius: var(--r-md); padding: var(--s-2) var(--s-3) var(--s-3); margin: 0; min-width: 0; }
@@ -1444,11 +1445,11 @@ button.ghost.small { height: 28px; padding: 0 10px; font-size: var(--fs-sm); }
 .pv-prev { left: 8px; } .pv-next { right: 8px; }
 @media (hover: none) { .pv-nav { display: none; } }
 
-/* ---------- square corners (Coastal Square, Chart Square) ----------
+/* ---------- square corners (every theme) ----------
    Last, so it wins over the phone radii above. Circles (dots, swatches,
    place icons on the map) stay round. */
-[data-theme$="-square"] { --r-sm: 0; --r-md: 0; --r-lg: 0; --r-xl: 0; --r-full: 0; }
-[data-theme$="-square"] :is(.kind-ico.lg, .kind-ico.md, .banner-tag, .banner-pick, kbd, input[type=checkbox],
+[data-theme] { --r-sm: 0; --r-md: 0; --r-lg: 0; --r-xl: 0; --r-full: 0; }
+[data-theme] :is(.kind-ico.lg, .kind-ico.md, .banner-tag, .banner-pick, kbd, input[type=checkbox],
   .pv-close, .pv-nav, .rose-legend .sw, .maplibregl-ctrl-group, .maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib-button,
   .maplibregl-popup-content) { border-radius: 0 !important; }
 

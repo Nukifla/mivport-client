@@ -6,7 +6,8 @@
 //   #duplicates        possible duplicates from the OSM import (trusted and up)
 //   #conflicts         edit conflicts (moderators)
 //   #edits             recent edits, with place and changeset reverts
-//   #users, #user/<n>  a user's role, block state, log and changesets
+//   #users             all users, loaded while scrolling (admins), and a lookup
+//   #user/<n>          a user's role, block state, log and changesets
 //   #changeset/<id>    one changeset's revisions
 
 import { Api } from './api.js';
@@ -198,6 +199,7 @@ function route() {
     return;
   }
   stopMap();
+  if (kept?.list.node.isConnected) kept.scroll = window.scrollY;
   window.scrollTo(0, 0);
   tab ? tab.render() : sub.render(arg);
 }
@@ -673,15 +675,74 @@ function userSearch(value = '') {
   } }, input, el('button', { type: 'submit', class: 'primary' }, icon('search'), 'Look up'));
 }
 
+const roleBadge = role => el('span', { class: `badge ${RANK[role] >= RANK.moderator ? 'accent' : role === 'trusted' ? 'core' : ''}` },
+  RANK[role] >= RANK.moderator ? icon('shield') : null, role);
+
+function userRow(u) {
+  return el('div', { class: 'mod-row' },
+    el('span', { class: 'mod-row-text' }, userLink(u.username)),
+    u.blocked_at ? el('span', { class: 'badge deleted' }, 'blocked') : null,
+    roleBadge(u.role),
+    el('span', { class: 'muted mod-when' }, `Joined ${when(u.created_at)}`));
+}
+
+// Everyone by username; the next page loads when the end scrolls near.
+const USERS_PAGE = 50;
+function userList() {
+  const rows = new Map(); // username -> its row
+  const list = el('div', { class: 'mod-list' });
+  const end = el('div', {}, loading());
+  let after = '';
+  const near = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) load();
+  }, { rootMargin: '600px 0px' });
+  async function load() {
+    near.disconnect(); // one page at a time
+    end.replaceChildren(loading());
+    try {
+      const { users } = await api.get(`/v1/users?limit=${USERS_PAGE}&after=${encodeURIComponent(after)}`);
+      for (const u of users) rows.set(u.username, userRow(u));
+      list.append(...users.map(u => rows.get(u.username)));
+      if (users.length < USERS_PAGE) { end.replaceChildren(el('p', { class: 'muted' }, 'That is all of them.')); return; }
+      after = users.at(-1).username;
+      near.observe(end); // fires at once if the end is still near
+    } catch (err) {
+      end.replaceChildren(el('p', { class: 'muted' }, `Can't load the users: ${err.message}`),
+        el('div', { class: 'actions' }, btn('refresh', 'Try again', { onclick: load })));
+    }
+  }
+  load();
+  return {
+    node: el('div', {}, list, end),
+    update(u) { // its role or block may have changed on the user's page
+      const old = rows.get(u.username);
+      if (!old) return;
+      rows.set(u.username, userRow(u));
+      old.replaceWith(rows.get(u.username));
+    },
+  };
+}
+
+// The last list shown. Its history entry is marked with its id, so going
+// back to that entry shows the same list, scrolled to where it was.
+let kept = null; // {id, list, scroll}
+
 function showUsers() {
   screen();
+  const back = kept && history.state?.users === kept.id;
+  if (atLeast('admin') && !back) {
+    kept = { id: crypto.randomUUID?.() ?? String(Math.random()), list: userList(), scroll: 0 };
+    history.replaceState({ users: kept.id }, '');
+  }
   view.replaceChildren(
     el('div', { class: 'mod-title' }, el('h2', {}, 'Users')),
     el('p', { class: 'muted' }, atLeast('moderator')
       ? 'Look someone up by username to see their role, whether they are blocked, why, and what they changed. Usernames elsewhere on this page link here too.'
       : 'Look someone up by username to see what they changed. Usernames elsewhere on this page link here too.'),
-    userSearch());
-  view.querySelector('input').focus();
+    userSearch(),
+    ...atLeast('admin') ? [kept.list.node] : []);
+  if (back) window.scrollTo(0, kept.scroll);
+  else view.querySelector('input').focus();
 }
 
 async function showUser(name) {
@@ -696,6 +757,7 @@ async function showUser(name) {
         if (err.status === 404) { if (!s.stale()) info.replaceChildren(empty('user', 'No such user')); return; }
         throw err;
       }
+      kept?.list.update(u);
       if (!s.stale()) info.replaceChildren(userInfo(u));
     }),
     guard(async () => {
@@ -744,7 +806,7 @@ function userInfo(u) {
     : null;
   return el('div', {},
     el('div', { class: 'badges' },
-      el('span', { class: `badge ${staff ? 'accent' : u.role === 'trusted' ? 'core' : ''}` }, staff ? icon('shield') : null, u.role),
+      roleBadge(u.role),
       u.blocked_at ? el('span', { class: 'badge deleted' }, `blocked since ${when(u.blocked_at)}`) : null),
     el('p', { class: 'muted' }, `Joined ${when(u.created_at)} · ${plural(u.changesets, 'changeset')}`),
     actions.length ? el('div', { class: 'mod-user-actions' }, reason, el('div', { class: 'actions' }, actions)) : null,
@@ -790,6 +852,7 @@ async function init() {
     attrType = Object.fromEntries(attrs.map(a => [a.key, a.type]));
   } catch { /* labels fall back to kind names, photos to their ids */ }
   // Routing starts once the role is known.
+  history.scrollRestoration = 'manual'; // route() and showUsers() scroll
   window.addEventListener('hashchange', route);
   route();
   refreshCounts();

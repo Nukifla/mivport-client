@@ -107,8 +107,8 @@ What you can do with it:
     scrolls into view; photos show as thumbnails, positions with how far
     they moved). Restore a place to the revision before an edit, or
     (moderators) undo a whole changeset;
-  - **Users**: look up a username: its changesets; for moderators also
-    the role, block state and log, make trusted or contributor, block or
+  - **Users**: admins see everyone by username, more loading as you
+    scroll; going back from a user returns to the same spot. Look up a username: its changesets; for moderators also the role, block state and log, make trusted or contributor, block or
     unblock (moderators only by an admin), with an optional reason.
   Usernames link to the user, changesets to `#changeset/<id>`, places
   open on the map in a new tab.

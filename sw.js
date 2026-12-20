@@ -15,7 +15,7 @@
 // Never: the API (its origin, also when it is ours, and any /v1/ or
 // /exports/ path), requests with credentials, and anything but GET.
 
-const VERSION = '2026-12-08.7';
+const VERSION = '2026-12-20.1';
 const SHELL = `mivport-shell-${VERSION}`;
 const LIBS = 'mivport-libs-1';
 const FONTS = 'mivport-fonts-1';

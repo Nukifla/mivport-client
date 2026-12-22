@@ -179,6 +179,7 @@ await step('register + log in', async () => {
   await page.fill('input[name=username]', name);
   await page.fill('input[name=email]', name + '@example.org');
   await page.fill('input[name=password]', 'e2e test password');
+  await page.screenshot({ path: '/out/8-sign-up.png' });
   await page.click('text=Sign up');
   await page.waitForSelector('text=Check your mail');
   // Without an SMTP server the API writes mail to its log, which `just e2e` follows.
@@ -513,6 +514,20 @@ await step('clean up: delete the places this run created', async () => {
   }, created);
   if (left.length) throw new Error('not deleted: ' + left.join(', '));
   console.log(`      deleted ${created.length} places`);
+});
+
+await step('delete the account', async () => {
+  await page.click('#user-btn');
+  await page.click('text=Delete account…');
+  await page.fill('#panel-body input[name=password]', 'not the password');
+  await page.click('text=Delete my account');
+  await page.waitForSelector('text=wrong password');
+  await page.check('input[name=delete-content]');
+  await page.screenshot({ path: '/out/9-delete-account.png' });
+  await page.fill('#panel-body input[name=password]', 'e2e test password');
+  await page.click('text=Delete my account');
+  await page.waitForSelector('text=Account deleted');
+  if (await page.evaluate(() => localStorage.getItem('mivport.token'))) throw new Error('still logged in');
 });
 
 console.log('console errors:', errors.length ? errors : 'none');

@@ -1178,7 +1178,9 @@ $('#user-btn').addEventListener('click', () => {
         closePanel();
         toast('Logged out', 'success');
       }) })),
-      keys);
+      keys,
+      !hasRole('admin') && el('div', { class: 'actions' },
+        btn('trash', 'Delete account…', { class: 'danger', onclick: showDeleteAccount })));
     ownPanel('user');
     renderApiKeys(keys);
     return;
@@ -1226,11 +1228,35 @@ function showSignup(name = '') {
       el('label', {}, el('span', {}, 'Username (shown with your edits)'), username),
       el('label', {}, el('span', {}, 'Email (never shown to others)'), email),
       el('label', {}, el('span', {}, 'Password (at least 10 characters)'), password),
+      el('p', { class: 'muted small-print' }, 'By signing up you accept the ', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'terms'),
+        '. What you add is public and free for others to use. ', el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'How we handle your data'), '.'),
       el('div', { class: 'actions' },
         el('button', { class: 'primary', type: 'submit' }, icon('user-plus'), 'Sign up'),
         btn('log-in', 'Log in instead', { onclick: () => showLogin(username.value) }))));
   ownPanel('user');
   (name ? email : username).focus();
+}
+
+function showDeleteAccount() {
+  const password = el('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true });
+  const content = el('input', { type: 'checkbox', name: 'delete-content' });
+  showPanel(
+    el('h2', {}, 'Delete account'),
+    el('p', {}, 'This deletes your email, password and API keys, and logs you out everywhere. It cannot be undone.'),
+    el('p', {}, 'Your edits to places stay, under a random name instead of ', el('strong', {}, state.me.username),
+      '. So do your reviews and photos, unless you delete them too. Copies others already downloaded keep your name.'),
+    el('form', { class: 'stack', onsubmit: onSubmit(async () => {
+      await api.post('/v1/me/delete', { password: password.value, delete_content: content.checked });
+      api.setToken(null);
+      setUser(null);
+      closePanel();
+      toast('Account deleted', 'success');
+    }) },
+      el('label', { class: 'toggle-row' }, content, el('span', {}, 'Also delete all my reviews and photos')),
+      el('label', {}, el('span', {}, 'Password'), password),
+      el('div', { class: 'actions' },
+        el('button', { class: 'danger solid', type: 'submit' }, icon('trash'), 'Delete my account'))));
+  ownPanel('user');
 }
 
 // ---------- API keys ----------
@@ -1462,7 +1488,8 @@ $('#settings-btn').addEventListener('click', () => {
       el('dt', {}, el('kbd', {}, '/')), el('dd', {}, 'Search places'),
       el('dt', {}, el('kbd', {}, 'N')), el('dd', {}, 'Add a place'),
       el('dt', {}, el('kbd', {}, 'M')), el('dd', {}, 'Measure a distance (Backspace takes the last point away)'),
-      el('dt', {}, el('kbd', {}, 'Esc')), el('dd', {}, 'Close the panel, cancel picking or measuring, then show all kinds again')));
+      el('dt', {}, el('kbd', {}, 'Esc')), el('dd', {}, 'Close the panel, cancel picking or measuring, then show all kinds again')),
+    el('p', {}, el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'Terms')));
   ownPanel('settings');
   api.get('/v1/osm/status').then(s => {
     const n = document.getElementById('osm-status');

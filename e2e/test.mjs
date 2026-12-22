@@ -1,5 +1,6 @@
 // Drives the client in Chromium against a running API (localhost:8080)
 // and client (localhost:8090). Creates a user and test data; screenshots go to e2e/out.
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
 const errors = [];
@@ -173,9 +174,30 @@ await step('search a kind: only supermarkets, at every zoom, until the chip is c
 
 await step('register + log in', async () => {
   await page.click('#user-btn');
-  await page.fill('input[name=username]', 'e2e' + Date.now().toString(36));
-  await page.fill('input[name=password]', 'e2e test password');
+  const name = 'e2e' + Date.now().toString(36);
   await page.click('text=Create account');
+  await page.fill('input[name=username]', name);
+  await page.fill('input[name=email]', name + '@example.org');
+  await page.fill('input[name=password]', 'e2e test password');
+  await page.click('text=Sign up');
+  await page.waitForSelector('text=Check your mail');
+  // Without an SMTP server the API writes mail to its log, which `just e2e` follows.
+  let link;
+  for (let i = 0; i < 50 && !link; i++) {
+    const mail = readFileSync('/out/api.log', 'utf8').split('\n').find(l => l.includes(name + '@example.org'));
+    link = mail?.match(/http:\/\/localhost:8080\/verify\?token=[\w-]+/)?.[0];
+    if (!link) await page.waitForTimeout(100);
+  }
+  if (!link) throw new Error('no sign-up link in the API log');
+  const tab = await browser.newPage();
+  await tab.goto(link);
+  await tab.fill('input[name=password]', 'e2e test password');
+  await tab.click('text=Confirm account');
+  await tab.waitForSelector('text=is ready');
+  await tab.close();
+  await page.click('#panel-body button:has-text("Log in")');
+  await page.fill('input[name=password]', 'e2e test password');
+  await page.press('input[name=password]', 'Enter');
   await page.waitForFunction(() => /\(contributor\)/.test(document.querySelector('#user-btn').textContent), null, { timeout: 10000 });
 });
 

@@ -1183,32 +1183,55 @@ $('#user-btn').addEventListener('click', () => {
     renderApiKeys(keys);
     return;
   }
-  const username = el('input', { name: 'username', autocomplete: 'username', required: true });
-  const password = el('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true, minlength: 10 });
-  const login = async register => {
-    if (register) await api.post('/v1/auth/register', { username: username.value, password: password.value });
-    const t = await api.post('/v1/auth/token', { username: username.value, password: password.value, client: 'mivport-client' });
-    api.setToken(t.token);
-    await refreshMe();
-    closePanel();
-    toast(`Logged in as ${state.me.username}`, 'success');
-  };
+  showLogin();
+});
+
+function showLogin(name = '') {
+  const username = el('input', { name: 'username', autocomplete: 'username', required: true, value: name });
+  const password = el('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true });
   showPanel(
     el('h2', {}, 'Log in'),
-    el('form', { class: 'stack', onsubmit: onSubmit(() => login(false)) },
+    el('form', { class: 'stack', onsubmit: onSubmit(async () => {
+      const t = await api.post('/v1/auth/token', { username: username.value, password: password.value, client: 'mivport-client' });
+      api.setToken(t.token);
+      await refreshMe();
+      closePanel();
+      toast(`Logged in as ${state.me.username}`, 'success');
+    }) },
       el('label', {}, el('span', {}, 'Username'), username),
-      el('label', {}, el('span', {}, 'Password (at least 10 characters)'), password),
+      el('label', {}, el('span', {}, 'Password'), password),
       el('div', { class: 'actions' },
         el('button', { class: 'primary', type: 'submit' }, icon('log-in'), 'Log in'),
-        btn('user-plus', 'Create account', { onclick: e => {
-          if (!username.reportValidity() || !password.reportValidity()) return;
-          e.currentTarget.disabled = true;
-          const b = e.currentTarget;
-          guard(() => login(true)).finally(() => { b.disabled = false; });
-        } }))));
+        btn('user-plus', 'Create account', { onclick: () => showSignup(username.value) }))),
+    el('p', {}, el('a', { href: api.url('/reset'), target: '_blank', rel: 'noopener' }, 'Forgot your password?')));
   ownPanel('user');
-  username.focus();
-});
+  (name ? password : username).focus();
+}
+
+// The account exists once the link in the mail is confirmed (the API's /verify page).
+function showSignup(name = '') {
+  const username = el('input', { name: 'username', autocomplete: 'username', required: true, minlength: 2, maxlength: 40, value: name });
+  const email = el('input', { name: 'email', type: 'email', autocomplete: 'email', required: true, maxlength: 254 });
+  const password = el('input', { name: 'password', type: 'password', autocomplete: 'new-password', required: true, minlength: 10, maxlength: 200 });
+  showPanel(
+    el('h2', {}, 'Create account'),
+    el('form', { class: 'stack', onsubmit: onSubmit(async () => {
+      await api.post('/v1/auth/register', { username: username.value, email: email.value, password: password.value });
+      showPanel(
+        el('h2', {}, 'Check your mail'),
+        el('p', {}, 'We sent a link to ', el('strong', {}, email.value), '. Open it within 24 hours to confirm your account, then log in.'),
+        el('div', { class: 'actions' }, btn('log-in', 'Log in', { onclick: () => showLogin(username.value) })));
+      ownPanel('user');
+    }) },
+      el('label', {}, el('span', {}, 'Username (shown with your edits)'), username),
+      el('label', {}, el('span', {}, 'Email (never shown to others)'), email),
+      el('label', {}, el('span', {}, 'Password (at least 10 characters)'), password),
+      el('div', { class: 'actions' },
+        el('button', { class: 'primary', type: 'submit' }, icon('user-plus'), 'Sign up'),
+        btn('log-in', 'Log in instead', { onclick: () => showLogin(username.value) }))));
+  ownPanel('user');
+  (name ? email : username).focus();
+}
 
 // ---------- API keys ----------
 // Tokens for other apps (scripts, plotters): made here while logged in, so

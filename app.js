@@ -663,7 +663,7 @@ function photoForm(p) {
       info,
       posRow,
       el('label', {}, el('span', {}, 'Caption'), caption),
-      el('p', { class: 'muted small-print' }, 'The photo must be your own. It is published under ',
+      el('p', { class: 'muted small-print' }, 'The photo must be your own, not made by AI. It is published under ',
         el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank', rel: 'noopener license' }, 'CC BY-SA 4.0'),
         ` with your username${state.me ? ` (${state.me.username})` : ''} as credit.`),
       el('button', { class: 'primary', type: 'submit' }, icon('upload'), label)));
@@ -1489,7 +1489,7 @@ $('#settings-btn').addEventListener('click', () => {
       el('dt', {}, el('kbd', {}, 'N')), el('dd', {}, 'Add a place'),
       el('dt', {}, el('kbd', {}, 'M')), el('dd', {}, 'Measure a distance (Backspace takes the last point away)'),
       el('dt', {}, el('kbd', {}, 'Esc')), el('dd', {}, 'Close the panel, cancel picking or measuring, then show all kinds again')),
-    el('p', {}, el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'Terms')));
+    el('p', {}, el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'Terms'), ' · ', el('a', { href: 'developers.html', target: '_blank', rel: 'noopener' }, 'Developers')));
   ownPanel('settings');
   api.get('/v1/osm/status').then(s => {
     const n = document.getElementById('osm-status');

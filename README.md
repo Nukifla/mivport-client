@@ -137,7 +137,8 @@ What you can do with it:
   pick one, it is Coastal.
 - **Settings** also turns the OpenSeaMap seamarks off or on (also in the
   theme picker), sets the API address, and shows how fresh the OSM data
-  is.
+  is, and links to the privacy, terms and developer (`developers.html`: what
+  mivport is, the API and its rules) pages.
 - **Feedback** (in Settings): Report a bug, Suggest a feature or Send
   feedback opens the user's email app with a message to mivport@nukifla.com,
   with the page, map view, theme, API, account and browser filled in below.

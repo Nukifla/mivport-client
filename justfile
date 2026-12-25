@@ -1,7 +1,14 @@
 # Serve the client on http://localhost:8090 (the API must run on :8080,
 # see ../mivport: `just up`).
 serve:
-    python3 -m http.server 8090 --bind 127.0.0.1
+    #!/usr/bin/env python3
+    # As Caddy does in production: /terms serves terms.html.
+    import http.server, os
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def translate_path(self, path):
+            f = super().translate_path(path)
+            return f + '.html' if not os.path.exists(f) and os.path.exists(f + '.html') else f
+    http.server.ThreadingHTTPServer(('127.0.0.1', 8090), Handler).serve_forever()
 
 # Browser test (needs the API and `just serve` running). Leaves test data behind.
 e2e:

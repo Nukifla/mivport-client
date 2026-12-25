@@ -15,7 +15,7 @@
 // Never: the API (its origin, also when it is ours, and any /v1/ or
 // /exports/ path), requests with credentials, and anything but GET.
 
-const VERSION = '2026-12-26.1';
+const VERSION = '2026-12-26.2';
 const SHELL = `mivport-shell-${VERSION}`;
 const LIBS = 'mivport-libs-1';
 const FONTS = 'mivport-fonts-1';
@@ -32,7 +32,7 @@ const STAMP = 'x-mivport-cached-at';
 const SHELL_FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'app.js', 'api.js', 'form.js', 'icons.js', 'map.js', 'theme.js', 'sheet.js', 'phone.js', 'pwa.js', 'search.js', 'photo.js', 'measure.js',
-  'mod.html', 'mod.js',
+  'mod', 'mod.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 const LIB_FILES = [
@@ -79,7 +79,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET' || req.headers.has('authorization')) return;
   const url = new URL(req.url);
   // The API may share our origin; then its paths tell it apart.
-  if ((url.origin === apiOrigin && url.origin !== self.location.origin) || /^\/(.*\/)?(v1|exports|media)\//.test(url.pathname) || /^\/(device|verify|reset|openapi\.yaml|(privacy|terms|developers)\.html)$/.test(url.pathname)) return;
+  if ((url.origin === apiOrigin && url.origin !== self.location.origin) || /^\/(.*\/)?(v1|exports|media)\//.test(url.pathname) || /^\/(device|verify|reset|openapi\.yaml|(privacy|terms|developers)(\.html)?)$/.test(url.pathname)) return;
   const route = routeOf(req, url);
   if (route) event.respondWith(route());
 });

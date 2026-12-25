@@ -1170,7 +1170,7 @@ $('#user-btn').addEventListener('click', () => {
       el('h2', {}, state.me.username),
       el('p', {}, 'Role: ', el('strong', {}, state.me.role)),
       el('div', { class: 'actions' },
-        hasRole(...TRUSTED) && btn('shield', 'Moderation', { onclick: () => { location.href = 'mod.html'; } }),
+        hasRole(...TRUSTED) && btn('shield', 'Moderation', { onclick: () => { location.href = 'mod'; } }),
         btn('log-out', 'Log out', { onclick: () => guard(async () => {
         await api.del('/v1/auth/token').catch(() => {});
         api.setToken(null);
@@ -1228,8 +1228,8 @@ function showSignup(name = '') {
       el('label', {}, el('span', {}, 'Username (shown with your edits)'), username),
       el('label', {}, el('span', {}, 'Email (never shown to others)'), email),
       el('label', {}, el('span', {}, 'Password (at least 10 characters)'), password),
-      el('p', { class: 'muted small-print' }, 'By signing up you accept the ', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'terms'),
-        '. What you add is public and free for others to use. ', el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'How we handle your data'), '.'),
+      el('p', { class: 'muted small-print' }, 'By signing up you accept the ', el('a', { href: 'terms', target: '_blank', rel: 'noopener' }, 'terms'),
+        '. What you add is public and free for others to use. ', el('a', { href: 'privacy', target: '_blank', rel: 'noopener' }, 'How we handle your data'), '.'),
       el('div', { class: 'actions' },
         el('button', { class: 'primary', type: 'submit' }, icon('user-plus'), 'Sign up'),
         btn('log-in', 'Log in instead', { onclick: () => showLogin(username.value) }))));
@@ -1306,7 +1306,7 @@ function setUser(me) {
   $('#mod-btn').hidden = !hasRole(...TRUSTED);
 }
 $('#mod-btn').prepend(icon('shield'));
-$('#mod-btn').addEventListener('click', () => { location.href = 'mod.html'; });
+$('#mod-btn').addEventListener('click', () => { location.href = 'mod'; });
 
 async function refreshMe() {
   if (!api.token) { setUser(null); return; }
@@ -1489,7 +1489,7 @@ $('#settings-btn').addEventListener('click', () => {
       el('dt', {}, el('kbd', {}, 'N')), el('dd', {}, 'Add a place'),
       el('dt', {}, el('kbd', {}, 'M')), el('dd', {}, 'Measure a distance (Backspace takes the last point away)'),
       el('dt', {}, el('kbd', {}, 'Esc')), el('dd', {}, 'Close the panel, cancel picking or measuring, then show all kinds again')),
-    el('p', {}, el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'Terms'), ' · ', el('a', { href: 'developers.html', target: '_blank', rel: 'noopener' }, 'Developers')));
+    el('p', {}, el('a', { href: 'privacy', target: '_blank', rel: 'noopener' }, 'Privacy'), ' · ', el('a', { href: 'terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' · ', el('a', { href: 'developers', target: '_blank', rel: 'noopener' }, 'Developers')));
   ownPanel('settings');
   api.get('/v1/osm/status').then(s => {
     const n = document.getElementById('osm-status');
